@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Universal Video Downloader</title>
+    <style>
+        :root {
+            --primary: #4F46E5;
+            --primary-hover: #4338CA;
+            --bg: #F3F4F6;
+            --card-bg: #FFFFFF;
+            --text: #1F2937;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+        }
+
+        .container {
+            background-color: var(--card-bg);
+            padding: 2.5rem;
+            border-radius: 12px;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+            width: 100%;
+            max-width: 500px;
+            text-align: center;
+        }
+
+        h1 {
+            margin-top: 0;
+            font-size: 1.75rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .input-group {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        input[type="url"] {
+            padding: 0.75rem;
+            border: 1px solid #D1D5DB;
+            border-radius: 6px;
+            font-size: 1rem;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        input[type="url"]:focus {
+            border-color: var(--primary);
+        }
+
+        button {
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            padding: 0.75rem;
+            border-radius: 6px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+
+        button:hover {
+            background-color: var(--primary-hover);
+        }
+
+        button:disabled {
+            background-color: #9CA3AF;
+            cursor: not-allowed;
+        }
+
+        #finalDownloadBtn {
+            background-color: #059669;
+            width: 100%;
+            margin-top: 1rem;
+            display: none;
+        }
+
+        #finalDownloadBtn:hover {
+            background-color: #047857;
+        }
+
+        #statusMessage {
+            margin-top: 1.5rem;
+            font-size: 0.9rem;
+            min-height: 20px;
+            word-break: break-all;
+        }
+
+        .error { color: #DC2626; }
+        .success { color: #059669; }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>Social Media Downloader</h1>
+        <p style="color: #6B7280; font-size: 0.9rem; margin-bottom: 1.5rem;">Download videos from TikTok, Instagram, Facebook, and more.</p>
+        
+        <div class="input-group">
+            <input type="url" id="videoUrl" placeholder="Paste the video link here..." required>
+            <button id="fetchBtn" onclick="fetchVideo()">Find Video</button>
+        </div>
+
+        <div id="statusMessage"></div>
+        
+        <button id="finalDownloadBtn">⬇️ Click Here to Download Video</button>
+    </div>
+
+    <script>
+        const API_KEY = 'e0676266d5mshf265a46f2f11ff7p1ce9e1jsn26392007d93f';
+        const API_HOST = 'social-download-all-in-one.p.rapidapi.com';
+        const API_ENDPOINT = 'https://social-download-all-in-one.p.rapidapi.com/v1/social/autolink';
+
+        async function fetchVideo() {
+            const urlInput = document.getElementById('videoUrl').value;
+            const statusMsg = document.getElementById('statusMessage');
+            const finalBtn = document.getElementById('finalDownloadBtn');
+            const fetchBtn = document.getElementById('fetchBtn');
+
+            if (!urlInput) {
+                statusMsg.textContent = 'Please enter a valid URL.';
+                statusMsg.className = 'error';
+                return;
+            }
+
+            fetchBtn.disabled = true;
+            fetchBtn.textContent = 'Processing...';
+            statusMsg.textContent = 'Fetching video data...';
+            statusMsg.className = '';
+            finalBtn.style.display = 'none';
+
+            try {
+                const response = await fetch(API_ENDPOINT, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'x-rapidapi-host': API_HOST,
+                        'x-rapidapi-key': API_KEY
+                    },
+                    body: JSON.stringify({ url: urlInput })
+                });
+
+                const data = await response.json();
+                console.log("API Response:", data);
+
+                if (!response.ok) {
+                    throw new Error(data.message || 'Failed to fetch the video.');
+                }
+
+                let actualVideoLink = null;
+                
+                if (data.url) {
+                    actualVideoLink = data.url;
+                } else if (data.medias && data.medias.length > 0) {
+                    actualVideoLink = data.medias[0].url; 
+                } else if (data.data && data.data.video) {
+                    actualVideoLink = data.data.video;
+                }
+
+                if (actualVideoLink) {
+                    statusMsg.textContent = 'Video found! Ready to download.';
+                    statusMsg.className = 'success';
+                    
+                    // Setup the download button with the video link
+                    finalBtn.style.display = 'block';
+                    finalBtn.onclick = () => forceDownload(actualVideoLink, 'social_video.mp4');
+                    
+                } else {
+                    throw new Error('Could not locate the exact link in the response. Check the console (F12).');
+                }
+
+            } catch (error) {
+                statusMsg.textContent = `Error: ${error.message}`;
+                statusMsg.className = 'error';
+            } finally {
+                fetchBtn.disabled = false;
+                fetchBtn.textContent = 'Find Video';
+            }
+        }
+
+        // --- NEW FUNCTION TO FORCE DOWNLOAD ---
+                // --- UPDATED FUNCTION TO FORCE DOWNLOAD WITH PROXY ---
+        async function forceDownload(videoUrl, filename) {
+            const btn = document.getElementById('finalDownloadBtn');
+            const originalText = btn.textContent;
+            
+            btn.textContent = 'Downloading... please wait ⏳';
+            btn.disabled = true;
+
+            try {
+                // FIX: Route the video URL through a CORS proxy to bypass browser security
+                const proxyUrl = `https://corsproxy.io/?${encodeURIComponent(videoUrl)}`;
+                
+                // Fetch the video file as a raw Blob through the proxy
+                const response = await fetch(proxyUrl);
+                
+                if (!response.ok) throw new Error('Network response was not ok');
+                
+                const blob = await response.blob();
+                
+                // Create a temporary local URL for the Blob
+                const blobUrl = window.URL.createObjectURL(blob);
+                
+                // Create a hidden link and click it to trigger the download
+                const a = document.createElement('a');
+                a.style.display = 'none';
+                a.href = blobUrl;
+                a.download = filename;
+                
+                document.body.appendChild(a);
+                a.click();
+                
+                // Clean up
+                window.URL.revokeObjectURL(blobUrl);
+                document.body.removeChild(a);
+                
+            } catch (error) {
+                console.error("Download failed through proxy:", error);
+                
+                // FALLBACK: If the proxy fails (e.g., file too large for the free proxy), 
+                // we still give them the manual option.
+                alert("The automatic download failed. The video will now open in a new tab. Please Right-Click (or Long-Press on mobile) and select 'Save Video As...'.");
+                
+                window.open(videoUrl, '_blank');
+            } finally {
+                btn.textContent = originalText;
+                btn.disabled = false;
+            }
+        }
+
+    </script>
+</body>
+</html>
